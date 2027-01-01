@@ -4,107 +4,293 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Я тебя люблю 💜</title>
+<title>Для Вики ❤️</title>
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;background:#080310;color:#f5dcff;
- height:100vh;overflow:hidden;
- font-family:Georgia,serif;
+ margin:0;overflow:hidden;
+ background:radial-gradient(circle,#351044,#100719);
+ font-family:Arial,sans-serif;
 }
-canvas{position:absolute;width:100%;height:100%}
-h1{
- position:absolute;top:9%;width:100%;
- text-align:center;font-size:clamp(23px,6vw,38px);
- letter-spacing:4px;color:#f3d7ff;
- text-shadow:0 0 15px #bd64ff,0 0 30px #8b24d9;
+canvas{
+ display:block;width:100vw;height:100vh;
+ touch-action:manipulation;
 }
-p{
- position:absolute;bottom:7%;width:100%;
- text-align:center;letter-spacing:5px;
- color:#e4b7ff;text-shadow:0 0 12px #bd64ff;
+.controls{
+ position:fixed;top:24px;width:100%;
+ display:flex;justify-content:center;gap:10px;
+}
+button{
+ background:#713b86;border:1px solid #dca5ff;
+ color:white;padding:11px 18px;
+ border-radius:20px;font-size:14px;
+}
+button.active{background:#c04a9c}
+.hint{
+ position:fixed;bottom:35px;width:100%;
+ text-align:center;color:#e9c5ff;
+ font-size:14px;pointer-events:none;
 }
 </style>
 </head>
 <body>
-<h1>Я ТЕБЯ ЛЮБЛЮ</h1>
+
+<div class="controls">
+<button id="flower" class="active">🌸 Цветок</button>
+<button id="name">💗 ВИКА</button>
+</div>
+
 <canvas id="c"></canvas>
-<p>💜 ДЛЯ ТЕБЯ 💜</p>
+<div class="hint">Нажми на композицию ❤️</div>
+
 <script>
-const c=document.getElementById("c");
-const ctx=c.getContext("2d");
-let w,h,particles=[],start=performance.now();
+const canvas=document.getElementById("c");
+const ctx=canvas.getContext("2d",{alpha:false});
+
+let W,H,DPR,words=[],particles=[];
+let progress=0,target=0,scene="flower",lastTime=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
 
 function resize(){
- w=innerWidth;h=innerHeight;
- const d=Math.min(devicePixelRatio||1,1.25);
- c.width=w*d;c.height=h*d;
- ctx.setTransform(d,0,0,d,0,0);
+ W=innerWidth;H=innerHeight;
+ DPR=Math.min(devicePixelRatio||1,1.5);
+ canvas.width=Math.round(W*DPR);
+ canvas.height=Math.round(H*DPR);
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ build();
+}
+
+function addWord(x,y,angle,color,size=9){
+ const cx=W/2,cy=H/2+5;
+ words.push({
+  x,y,angle,color,size,
+  dx:(x-cx)*1.1+rand(-12,12),
+  dy:(y-cy)*1.1+rand(-12,12)
+ });
+}
+
+// ЦВЕТОК: исходная версия без изменений
+function makeFlower(){
+ words=[];
+ const cx=W/2,cy=H/2+5;
+ const R=Math.min(W,H)*0.29;
+
+ for(let p=0;p<6;p++){
+  const a=p*Math.PI/3;
+  for(let row=0;row<8;row++){
+   for(let col=-3;col<=3;col++){
+    const u=col/3,v=(row+0.5)/8;
+    const width=Math.sin(v*Math.PI)*R*0.19;
+    const lx=u*width,ly=-v*R*0.68-R*0.13;
+    const x=cx+lx*Math.cos(a)-ly*Math.sin(a);
+    const y=cy+lx*Math.sin(a)+ly*Math.cos(a);
+    const edge=Math.abs(u)>0.65||row===7;
+    addWord(x,y,a+Math.PI/2+u*0.25,
+      edge?"#ffb5e8":"#c99aff",edge?10:9);
+   }
+  }
+ }
+
+ for(let i=0;i<16;i++){
+  const a=i*Math.PI*2/16;
+  addWord(cx+Math.cos(a)*15,cy+Math.sin(a)*15,
+    a,"#fff0a8",10);
+ }
+}
+
+// ВИКА + СЕРДЦЕ ИЗ СЛОВ
+function makeName(){
+ words=[];
+
+ const scale=Math.min(W*0.91/1000,H*0.60/600);
+
+ // Создаём маску букв
+ const mask=document.createElement("canvas");
+ const m=mask.getContext("2d");
+ const mw=1000,mh=300;
+ mask.width=mw;
+ mask.height=mh;
+
+ const fontSize=250;
+ const letters=["В","И","К","А"];
+ m.fillStyle="#fff";
+ m.textAlign="center";
+ m.textBaseline="middle";
+ m.font=`900 ${fontSize}px Arial`;
+
+ const positions=[125,375,625,875];
+
+ letters.forEach((letter,i)=>{
+  m.fillText(letter,positions[i],mh/2);
+ });
+
+ const data=m.getImageData(0,0,mw,mh).data;
+
+ function alpha(x,y){
+  if(x<0||y<0||x>=mw||y>=mh)return 0;
+  return data[(Math.floor(y)*mw+Math.floor(x))*4+3];
+ }
+
+ const step=9;
+ const startX=W/2-mw*scale/2;
+ const textY=H/2-65;
+
+ for(let y=5;y<mh-5;y+=step){
+  for(let x=5;x<mw-5;x+=step){
+   if(alpha(x,y)<100)continue;
+
+   const edge=
+    alpha(x-step,y)<100||
+    alpha(x+step,y)<100||
+    alpha(x,y-step)<100||
+    alpha(x,y+step)<100;
+
+   addWord(
+    startX+x*scale,
+    textY+(y-mh/2)*scale,
+    0,
+    edge?"#ff79d2":"#d9a1ff",
+    7
+   );
+  }
+ }
+
+ // Создаём отдельную маску сердечка
+ const heart=document.createElement("canvas");
+ const h=heart.getContext("2d");
+ const hw=360,hh=300;
+ heart.width=hw;
+ heart.height=hh;
+
+ h.fillStyle="#fff";
+ h.beginPath();
+ h.moveTo(180,265);
+ h.bezierCurveTo(145,235,20,150,20,85);
+ h.bezierCurveTo(20,5,125,-5,180,65);
+ h.bezierCurveTo(235,-5,340,5,340,85);
+ h.bezierCurveTo(340,150,215,235,180,265);
+ h.fill();
+
+ const hd=h.getImageData(0,0,hw,hh).data;
+
+ function heartAlpha(x,y){
+  if(x<0||y<0||x>=hw||y>=hh)return 0;
+  return hd[(Math.floor(y)*hw+Math.floor(x))*4+3];
+ }
+
+ // Заполняем сердечко словами
+ const heartStep=11;
+ const heartCenterY=H/2+105;
+
+ for(let y=8;y<hh-5;y+=heartStep){
+  for(let x=8;x<hw-5;x+=heartStep){
+   if(heartAlpha(x,y)<100)continue;
+
+   const edge=
+    heartAlpha(x-heartStep,y)<100||
+    heartAlpha(x+heartStep,y)<100||
+    heartAlpha(x,y-heartStep)<100||
+    heartAlpha(x,y+heartStep)<100;
+
+   addWord(
+    W/2+(x-hw/2)*scale,
+    heartCenterY+(y-hh/2)*scale,
+    0,
+    edge?"#ff80d7":"#c99aff",
+    edge?8:7
+   );
+  }
+ }
+}
+
+function build(){
  particles=[];
- const mobile=w<600;
- const count=mobile?300:550;
+ progress=0;
+ target=0;
+ if(scene==="flower")makeFlower();
+ else makeName();
+}
 
- const petals=[
- [-65,.35,.105],[-43,.39,.115],
- [-22,.43,.12],[0,.46,.12],
- [22,.43,.12],[43,.39,.115],[65,.35,.105],
- [-48,.27,.09],[-24,.30,.10],
- [24,.30,.10],[48,.27,.09]
- ];
-
- for(let i=0;i<count;i++){
-  const pet=petals[Math.floor(Math.random()*petals.length)];
-  const angle=pet[0]*Math.PI/180;
-  const length=pet[1];
-  const width=pet[2];
-  const t=.12+Math.random()*.86;
-  const side=(Math.random()-.5)*2;
-  const dx=side*width*Math.sin(Math.PI*t);
-  const dy=-length*t;
-  const tx=.5+dx*Math.cos(angle)-dy*Math.sin(angle);
-  const ty=.59+dx*Math.sin(angle)+dy*Math.cos(angle);
-
+function explode(){
+ for(let i=0;i<18;i++){
+  const a=rand(0,Math.PI*2),speed=rand(45,120);
   particles.push({
-   x:Math.random(),y:Math.random(),
-   tx,ty,phase:Math.random()*6.28,
-   size:mobile?6+Math.random()*2:8+Math.random()*3
+   x:W/2+rand(-20,20),
+   y:H/2+rand(-20,20),
+   vx:Math.cos(a)*speed,
+   vy:Math.sin(a)*speed,
+   life:1,size:rand(1.5,3),
+   color:Math.random()>0.5?"#ffb5e8":"#fff0a8"
   });
  }
 }
 
-function animate(now){
- const time=(now-start)/1000;
- ctx.clearRect(0,0,w,h);
-
- const glow=ctx.createRadialGradient(
-  w*.5,h*.57,5,w*.5,h*.57,w*.48
- );
- glow.addColorStop(0,"rgba(130,35,200,.17)");
- glow.addColorStop(1,"rgba(8,3,16,0)");
- ctx.fillStyle=glow;
- ctx.fillRect(0,0,w,h);
-
- const progress=Math.min(1,Math.max(0,(time-1)/3));
-
- for(const p of particles){
-  const pulse=.7+.3*Math.sin(time*1.5+p.phase);
-  const x=(p.x+(p.tx-p.x)*progress)*w;
-  const y=(p.y+(p.ty-p.y)*progress)*h;
-
-  ctx.globalAlpha=.5+.5*pulse;
-  ctx.fillStyle="#d99aff";
-  ctx.font=`${p.size}px Georgia`;
-  ctx.shadowBlur=0;
-  ctx.fillText("я тебя люблю",x,y);
+function drawParticles(dt){
+ for(let i=particles.length-1;i>=0;i--){
+  const p=particles[i];
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.vx*=Math.pow(0.94,dt*60);
+  p.vy*=Math.pow(0.94,dt*60);
+  p.vy+=20*dt;p.life-=dt*0.8;
+  if(p.life<=0){particles.splice(i,1);continue;}
+  ctx.globalAlpha=p.life;
+  ctx.fillStyle=p.color;
+  ctx.beginPath();
+  ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+  ctx.fill();
  }
-
  ctx.globalAlpha=1;
- requestAnimationFrame(animate);
 }
 
-addEventListener("resize",resize);
+function draw(time){
+ requestAnimationFrame(draw);
+ const dt=Math.min((time-(lastTime||time))/1000,0.035);
+ lastTime=time;
+
+ progress+=(target-progress)*(1-Math.exp(-5.5*dt));
+ if(Math.abs(target-progress)<0.001)progress=target;
+
+ ctx.fillStyle="#180923";
+ ctx.fillRect(0,0,W,H);
+
+ const cx=W/2,cy=H/2+5;
+
+ for(const w of words){
+  const x=w.x+w.dx*progress;
+  const y=w.y+w.dy*progress;
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(w.angle);
+  ctx.font=`bold ${w.size}px Arial`;
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillStyle=w.color;
+  ctx.fillText("люблю",0,0);
+  ctx.restore();
+ }
+
+ drawParticles(dt);
+}
+
+canvas.addEventListener("pointerdown",()=>{
+ target=target===0?1:0;
+ if(target===1)explode();
+});
+
+function changeScene(next){
+ scene=next;
+ document.getElementById("flower").classList.toggle("active",scene==="flower");
+ document.getElementById("name").classList.toggle("active",scene==="name");
+ build();
+}
+
+document.getElementById("flower").onclick=()=>changeScene("flower");
+document.getElementById("name").onclick=()=>changeScene("name");
+window.addEventListener("resize",resize);
+
 resize();
-requestAnimationFrame(animate);
+requestAnimationFrame(draw);
 </script>
 </body>
 </html>
